@@ -73,7 +73,7 @@ MAX_WORKERS = 10
 SLEEP_BETWEEN = 0.15
 
 # Snapshot date — when the data was collected
-SNAPSHOT_DATE = datetime(2025, 2, 1, tzinfo=timezone.utc)
+SNAPSHOT_DATE = datetime(2026, 2, 25, tzinfo=timezone.utc)
 
 
 def save_fig(fig, name: str):
@@ -430,7 +430,7 @@ def chart_age_distribution(df: pd.DataFrame):
 
     ax.set_xlabel("Content Age (days since publication/modification)", fontweight="bold")
     ax.set_ylabel("Number of Cited Pages", fontweight="bold")
-    ax.set_title("How Old Is the Content Google AI Mode Cites?\n(Age at time of data collection, Feb 2025)",
+    ax.set_title("How Old Are the Pages Cited by AI Mode and Gemini?\n(Pages up to 10 years old, age at data collection, Feb 2026)",
                  fontsize=13)
     ax.legend(framealpha=0.9, fontsize=10)
     fig.tight_layout()
@@ -479,7 +479,7 @@ def chart_freshness_by_position(df: pd.DataFrame, source_pages: pd.DataFrame):
 
     ax.set_xlabel("Content Age (years)", fontweight="bold")
     ax.set_ylabel("Citation Position in Document (%)", fontweight="bold")
-    ax.set_title("Does Content Age Affect Where Sentences Are Cited From?",
+    ax.set_title("Does Content Age Affect Where Passages Are Cited From?",
                  fontsize=13)
     ax.legend(framealpha=0.9)
     fig.tight_layout()
@@ -506,7 +506,7 @@ def chart_year_distribution(stats: dict):
 
     ax.set_xlabel("Publication/Modification Year", fontweight="bold")
     ax.set_ylabel("Number of Cited Pages", fontweight="bold")
-    ax.set_title("When Was the Content Google AI Mode Cites Published?",
+    ax.set_title("When Were the Cited Pages Published?",
                  fontsize=13)
     plt.xticks(rotation=45, ha="right")
     ax.set_ylim(0, max(counts) * 1.15 if counts else 10)

@@ -5,7 +5,7 @@ Generate publication-quality charts for the article and report.
 
 Charts produced:
   1. positional_distribution.png  – bar chart of citation position deciles
-  2. sentence_length_dist.png     – histogram of cited sentence word counts
+  2. passage_length_dist.png      – histogram of cited passage lengths
   3. domain_frequency.png         – horizontal bar chart of top 20 domains
   4. platform_overlap_venn.png    – Venn-style summary (simple 2-circle)
   5. category_fragment_coverage.png – stacked bar by query category
@@ -72,30 +72,31 @@ def chart_positional_distribution():
     save_fig(fig, "positional_distribution.png")
 
 
-# ── 2. Sentence Length Distribution ─────────────────────────────────────────
+# ── 2. Passage Length Distribution ──────────────────────────────────────────
 
-def chart_sentence_length():
-    fp = PARSED_DIR / "citations.csv"
+def chart_passage_length():
+    fp = ANALYSIS_DIR / "passage_lengths.csv"
     if not fp.exists():
-        print("  (skip) citations.csv not found")
+        print("  (skip) passage_lengths.csv not found, run 10_measure_passages.py")
         return
 
     df = pd.read_csv(fp)
-    lengths = df[df["cited_sentence_word_count"] > 0]["cited_sentence_word_count"]
-    if len(lengths) < 5:
-        print("  (skip) insufficient sentence length data")
+    df = df[df["status"] == "range"]
+    if len(df) < 5:
+        print("  (skip) insufficient passage length data")
         return
 
+    names = {"ai_mode": "AI Mode", "gemini": "Gemini"}
+    groups = [(names.get(p, p), g["passage_words"]) for p, g in df.groupby("platform")]
     fig, ax = plt.subplots(figsize=(FIG_W, FIG_H))
-    ax.hist(lengths.clip(upper=50), bins=30, color=GOOGLE_BLUE, edgecolor="white", linewidth=0.5)
-    ax.axvline(lengths.median(), color=GOOGLE_RED, linestyle="--", linewidth=2, label=f"Median: {lengths.median():.0f} words")
-    ax.axvline(lengths.mean(), color=GOOGLE_YELLOW, linestyle="--", linewidth=2, label=f"Mean: {lengths.mean():.1f} words")
-    ax.set_xlabel("Cited Sentence Length (words)", fontweight="bold")
+    ax.hist([g.clip(upper=300) for _, g in groups], bins=30, stacked=True, color=[GOOGLE_BLUE, GOOGLE_GREEN][:len(groups)],
+            edgecolor="white", linewidth=0.5, label=[f"{n}: median {g.median():.0f} words (n={len(g):,})" for n, g in groups])
+    ax.set_xlabel("Cited Passage Length (words, 300 or more in the last bar)", fontweight="bold")
     ax.set_ylabel("Number of Citations", fontweight="bold")
-    ax.set_title("Google AI Mode: Distribution of Cited Sentence Length\n(from #:~:text= URL fragments)", fontsize=13)
+    ax.set_title("How Long Are Cited Passages?\n(AI Mode and Gemini, measured on the source page)", fontsize=13)
     ax.legend(framealpha=0.9)
     fig.tight_layout()
-    save_fig(fig, "sentence_length_dist.png")
+    save_fig(fig, "passage_length_dist.png")
 
 
 # ── 3. Domain Frequency ──────────────────────────────────────────────────────
@@ -205,7 +206,7 @@ def chart_citations_per_query():
 def main():
     print("Generating charts…\n")
     chart_positional_distribution()
-    chart_sentence_length()
+    chart_passage_length()
     chart_domain_frequency()
     chart_platform_overlap()
     chart_category_coverage()

@@ -15,8 +15,8 @@ flowchart TD
     C --> E[Raw JSON Snapshots\ngemini_*.json]
     D --> F[03_parse_text_fragments.py\nDecodes #:~:text= URLs]
     E --> F
-    F --> G[citations.csv\n1 row per citation\nwith cited_sentence]
-    G --> H[04_scrape_source_pages.py\nFetch + position cited sentence]
+    F --> G[citations.csv\n1 row per citation\nwith passage markers]
+    G --> H[04_scrape_source_pages.py\nFetch + position cited passage]
     H --> I[source_pages.csv\nrelative_position 0.0-1.0]
     G --> J[05_analyze_patterns.py\nStatistical tests]
     I --> J
@@ -34,7 +34,7 @@ graph LR
     A["https://healthline.com/nutrition/IF#:~:text=Intermittent%20fasting%20is%20an%20eating%20pattern"]
     A --> B["Base URL\nhttps://healthline.com/nutrition/IF"]
     A --> C["Fragment directive\n#:~:text="]
-    A --> D["Encoded cited sentence\nIntermittent fasting is\nan eating pattern"]
+    A --> D["Encoded passage text\nIntermittent fasting is\nan eating pattern"]
     style C fill:#4285F4,color:#fff
     style D fill:#34A853,color:#fff
 ```
@@ -46,7 +46,7 @@ graph LR
 ```mermaid
 graph TD
     subgraph Source Document
-        P1["Paragraph 1\n← Cited sentences cluster here"]
+        P1["Paragraph 1\n← Cited passages cluster here"]
         P2["Paragraph 2\n← Also frequently cited"]
         P3["Paragraph 3"]
         HR1["---"]
@@ -75,42 +75,16 @@ venn
 
 ---
 
-## Diagram 5: DEJAN Pipeline vs Our Evidence
+## Diagram 6: Length of Cited Passages
 
-```mermaid
-flowchart LR
-    subgraph "DEJAN AI Proposed Pipeline"
-        A[BM25 Retrieval] --> B[BERT Re-ranking]
-        B --> C[Sliding Window Extraction]
-        C --> D[Answer Synthesis]
-    end
-    subgraph "Our Empirical Evidence"
-        E["Top-of-page bias\n(consistent with BM25 weighting)"]
-        F["Declarative sentences preferred\n(consistent with semantic re-ranking)"]
-        G["Sentence-bounded citations\n(consistent with window extraction)"]
-    end
-    A -.->|Supports| E
-    B -.->|Supports| F
-    C -.->|Supports| G
-    style E fill:#34A853,color:#fff
-    style F fill:#34A853,color:#fff
-    style G fill:#34A853,color:#fff
-```
-
----
-
-## Diagram 6: Sentence Length Optimal Zone
+2,316 passages measured on their source pages. Median 102 words in AI Mode, 26 in Gemini.
 
 ```mermaid
 graph LR
-    A["1-5 words\n❌ Too short\n(ambiguous)"]
-    B["6-10 words\n⚠ Borderline"]
-    C["10-20 words\n✅ SWEET SPOT\n(most often cited)"]
-    D["21-30 words\n⚠ Declining"]
-    E["31+ words\n❌ Rarely cited\n(too complex)"]
-    style C fill:#34A853,color:#fff
-    style A fill:#EA4335,color:#fff
-    style E fill:#EA4335,color:#fff
-    style B fill:#FBBC05
-    style D fill:#FBBC05
+    A["1-20 words\n107 (4.6%)"]
+    B["21-40 words\n430 (18.6%)"]
+    C["41-60 words\n428 (18.5%)"]
+    D["61-100 words\n358 (15.5%)"]
+    E["Over 100 words\n993 (42.9%)"]
+    style E fill:#34A853,color:#fff
 ```

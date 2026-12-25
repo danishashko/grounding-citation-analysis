@@ -2,7 +2,7 @@
 03_parse_text_fragments.py
 ===========================
 Parse raw Bright Data JSON snapshots and extract:
-  - The cited sentence from every #:~:text= URL fragment
+  - The start and end marker of the cited passage from every #:~:text= URL fragment
   - Citation metadata: position, domain, title, description
   - Answer metadata: word count, sentence count, paragraph count
   - Source type: platform (ai_mode / gemini)
@@ -248,7 +248,8 @@ def parse_snapshot_file(filepath: Path) -> tuple[list[dict], list[dict]]:
             if frag["text_end"]:
                 cited_passage = f"{cited_sentence} … {frag['text_end']}"
 
-            # Word count of the full passage (both anchors) as a span proxy
+            # Words in the two anchors only. The passage between them is not in the URL:
+            # 10_measure_passages.py reads its real length from the source page.
             cited_sentence_len = len(cited_passage.split()) if cited_passage else 0
             has_fragment = "#:~:text=" in raw_url
 
@@ -271,7 +272,7 @@ def parse_snapshot_file(filepath: Path) -> tuple[list[dict], list[dict]]:
                 "fragment_raw": frag["fragment_raw"],
                 "cited_sentence": cited_sentence,        # text_start — page anchor for positional matching
                 "cited_passage": cited_passage,           # text_start … text_end — full highlighted range
-                "cited_sentence_word_count": cited_sentence_len,  # span proxy (both anchors)
+                "cited_sentence_word_count": cited_sentence_len,  # words in both anchors, not the passage length
                 "text_end": frag["text_end"],
                 "prefix": frag["prefix"],
                 "suffix": frag["suffix"],

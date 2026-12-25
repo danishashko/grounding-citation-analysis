@@ -3,7 +3,7 @@
 > The dataset from this study is now maintained in the consolidated [ai-search-datasets](https://github.com/danishashko/ai-search-datasets/tree/main/grounding-citation-analysis) repo alongside newer studies. This repo keeps the full pipeline, notebooks, and charts.
 
 
-**Reverse engineering Google AI Mode's sentence-level citation behaviour using `#:~:text=` URL fragments.**
+**Reading which passages Google AI Mode cites, using `#:~:text=` URL fragments.**
 
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://python.org)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -12,13 +12,13 @@
 
 ## The Core Insight
 
-Every Google AI Mode and Gemini citation URL contains a hidden [Web Text Fragment](https://web.dev/text-fragments/) anchor:
+In March 2026, 70.9% of Google AI Mode citation URLs and 51.8% of Gemini citation URLs contained a hidden [Web Text Fragment](https://web.dev/text-fragments/) anchor:
 
 ```
-https://example.com/page#:~:text=Exact%20sentence%20Google%20cited%20here
+https://example.com/page#:~:text=first%20words%20of%20the%20passage,last%20words%20of%20it
 ```
 
-Decode it and you know **exactly which sentence Google extracted** from the source page — no guesswork. This is the first reproducible study to exploit this at scale.
+Decode it and you know **where the cited passage starts and ends** on the source page. Most fragments hold only those first and last few words, so the length of a passage has to be measured on the page itself (`scripts/10_measure_passages.py`).
 
 ---
 
@@ -29,16 +29,16 @@ flowchart LR
     A[queries.csv 100 queries] --> B[Bright Data AI Mode Scraper]
     B --> C[Raw citation JSON with #:~:text= URLs]
     C --> D[Text fragment parser]
-    D --> E[Cited sentence per citation row]
+    D --> E[Passage markers per citation row]
     E --> F[Source page scraper]
     F --> G[Positional analysis]
     G --> H[Statistical analysis + Charts]
 ```
 
 1. **Collect** — Use Bright Data's Google AI Mode Scraper (real SERP, not API) to gather citation URLs for 100 queries
-2. **Parse** — Decode `#:~:text=` fragments to extract the exact cited sentence from every citation URL
-3. **Scrape** — Fetch source pages and locate each cited sentence within the document (positional analysis)
-4. **Analyse** — Statistical tests for positional bias, sentence length preferences, structured content advantage, platform divergence
+2. **Parse** — Decode `#:~:text=` fragments to get the start and end marker of each cited passage
+3. **Scrape** — Fetch source pages and locate each cited passage within the document (position and length)
+4. **Analyse** — Statistical tests for positional bias, passage length, readability, platform divergence
 5. **Visualise** — Publication-quality charts for the accompanying article
 
 ---
@@ -108,12 +108,15 @@ grounding-citation-analysis/
 │   ├── 03_parse_text_fragments.py # #:~:text= URL decoder → citations.csv
 │   ├── 04_scrape_source_pages.py  # Source page fetcher + positional analysis
 │   ├── 05_analyze_patterns.py    # Statistical analysis (scipy)
-│   └── 06_generate_charts.py     # Matplotlib/seaborn visualisations
+│   ├── 06_generate_charts.py     # Matplotlib/seaborn visualisations
+│   ├── 07_readability_analysis.py # Readability of the fragment markers
+│   ├── 08_freshness_analysis.py  # Age of cited pages
+│   └── 10_measure_passages.py    # Length, position and readability of cited passages
 │
 ├── data/
 │   ├── raw/                      # Raw Bright Data JSON snapshots
 │   ├── parsed/
-│   │   ├── citations.csv         # One row per citation, includes cited_sentence
+│   │   ├── citations.csv         # One row per citation, includes the fragment markers
 │   │   ├── answers.csv           # One row per query/answer
 │   │   └── source_pages.csv      # Source page positional data
 │   └── analysis/
@@ -148,8 +151,9 @@ grounding-citation-analysis/
 | `citation_url_clean` | URL without fragment |
 | `domain` | Cited domain |
 | `has_text_fragment` | Boolean — does URL contain `#:~:text=`? |
-| `cited_sentence` | **Decoded sentence Google cited** |
-| `cited_sentence_word_count` | Word count of cited sentence |
+| `cited_sentence` | Start marker: the first few words of the cited passage |
+| `text_end` | End marker: the last few words of the passage |
+| `cited_sentence_word_count` | Words in the two markers. This is not the length of the passage |
 | `fragment_raw` | Raw (URL-encoded) fragment |
 | `cited_flag` | Boolean from Bright Data — marked as citation |
 
@@ -157,8 +161,8 @@ grounding-citation-analysis/
 
 | Column | Description |
 |--------|-------------|
-| `found` | Boolean — cited sentence located in page |
-| `block_index` | Element index where sentence was found |
+| `found` | Boolean — start marker located in page |
+| `block_index` | Element index where the marker was found |
 | `block_total` | Total elements in page |
 | `relative_position` | `block_index / block_total` (0 = top, 1 = bottom) |
 | `page_word_count` | Total word count of source page |
@@ -170,11 +174,9 @@ grounding-citation-analysis/
 
 | # | Hypothesis | Test |
 |---|-----------|------|
-| H1 | Cited sentences cluster in the top 30% of documents | One-sample t-test, mean position < 0.5 |
-| H2 | Cited sentences are shorter than average page text | Descriptive statistics, histogram |
-| H3 | Structured pages (lists/tables) are cited more | Chi-square test |
-| H4 | AI Mode and Gemini cite overlapping but distinct URLs | Jaccard similarity |
-| H5 | Sentence length varies by query category | One-way ANOVA |
+| H1 | Cited passages cluster in the top 30% of documents | One-sample t-test, mean position < 0.5 |
+| H2 | How long cited passages are | Descriptive statistics, histogram |
+| H3 | AI Mode and Gemini cite overlapping but distinct URLs | Jaccard similarity |
 
 ---
 
@@ -182,11 +184,11 @@ grounding-citation-analysis/
 
 | Study | Sample | Granularity | Method | This Study's Advance |
 |-------|--------|-------------|--------|----------------------|
-| Ahrefs (2024) | 1.9M citations | Page level | Custom crawler | Sentence-level decoding |
+| Ahrefs (2024) | 1.9M citations | Page level | Custom crawler | Passage-level decoding |
 | Surfer SEO (2024) | 46M citations | Domain level | API collection | Real SERP; positional data |
 | Seer Interactive (2024) | Variable | Query level | Gemini API | Within-page position |
 | DEJAN AI (2024) | Conceptual | Theoretical | Manual + LLM | Empirical validation |
-| **This study** | 100+ queries | **Sentence level** | Bright Data + `#:~:text=` | — |
+| **This study** | 100+ queries | **Passage level** | Bright Data + `#:~:text=` | — |
 
 ---
 
@@ -213,4 +215,4 @@ MIT — see [LICENSE](LICENSE). Cite this repo if you use the methodology.
 
 [Your Name] | [Your LinkedIn] | [Your Website]
 
-*Accompanying article: [How Google Actually Chooses Which Sentences to Cite in AI Mode](article/article.md)*
+*Accompanying article: [How Google Picks Which Passages to Cite in AI Mode](article/article.md)*

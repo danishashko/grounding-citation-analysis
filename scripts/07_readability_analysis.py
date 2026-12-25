@@ -1,7 +1,10 @@
 """
 07_readability_analysis.py
 ===========================
-Readability analysis of cited sentences from AI Mode / Gemini text fragments.
+Readability of the markers inside #:~:text= fragments.
+
+These scores describe the first and last few words of each cited passage, not the
+passage itself. For the readability of cited passages use 10_measure_passages.py.
 
 Computes per-sentence readability metrics for all 11,672 decoded text fragments:
   - Flesch Reading Ease (higher = easier)
@@ -258,8 +261,8 @@ def chart_flesch_distribution(rdf: pd.DataFrame):
     ax.axvspan(70, 121, alpha=0.05, color="green", label="Easy+")
 
     ax.set_xlabel("Flesch Reading Ease Score", fontweight="bold")
-    ax.set_ylabel("Number of Cited Sentences", fontweight="bold")
-    ax.set_title("Readability of Google AI Mode Cited Sentences\n(Flesch Reading Ease — higher = easier to read)",
+    ax.set_ylabel("Number of Fragments", fontweight="bold")
+    ax.set_title("Readability of Text Fragment Markers\n(Flesch Reading Ease — higher = easier to read)",
                  fontsize=13)
     ax.legend(framealpha=0.9, fontsize=10)
     fig.tight_layout()
@@ -302,7 +305,7 @@ def chart_readability_vs_position(rdf: pd.DataFrame, pages: pd.DataFrame):
 
     ax.set_xlabel("Position in Document (%)", fontweight="bold")
     ax.set_ylabel("Flesch Reading Ease", fontweight="bold")
-    ax.set_title("Readability vs Position in Source Document\n(Do easier sentences get cited from the top?)",
+    ax.set_title("Marker Readability vs Position in Source Document",
                  fontsize=13)
     ax.legend(framealpha=0.9)
     fig.tight_layout()
@@ -324,9 +327,9 @@ def chart_readability_vs_wordcount(rdf: pd.DataFrame):
                 hue="wc_bucket", palette="Blues_d", ax=ax, showfliers=False,
                 legend=False)
 
-    ax.set_xlabel("Sentence Word Count", fontweight="bold")
+    ax.set_xlabel("Marker Word Count", fontweight="bold")
     ax.set_ylabel("Flesch Reading Ease", fontweight="bold")
-    ax.set_title("How Readability Changes With Sentence Length\n(Cited sentences only)",
+    ax.set_title("Marker Readability by Marker Length",
                  fontsize=13)
     fig.tight_layout()
     save_fig(fig, "readability_vs_wordcount.png")
@@ -347,8 +350,8 @@ def chart_grade_breakdown(rdf: pd.DataFrame):
     ax.bar_label(bars, fmt="%d", padding=4, fontsize=10)
 
     ax.set_xlabel("Reading Grade Level (Flesch-Kincaid)", fontweight="bold")
-    ax.set_ylabel("Number of Cited Sentences", fontweight="bold")
-    ax.set_title("Grade Level Distribution of Google AI Mode Cited Sentences",
+    ax.set_ylabel("Number of Fragments", fontweight="bold")
+    ax.set_title("Grade Level of Text Fragment Markers",
                  fontsize=13)
     plt.xticks(rotation=25, ha="right")
     ax.set_ylim(0, counts.max() * 1.15)
