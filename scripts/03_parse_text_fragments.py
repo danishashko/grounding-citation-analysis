@@ -227,7 +227,7 @@ def parse_snapshot_file(filepath: Path) -> tuple[list[dict], list[dict]]:
                 domain = _domain_from_url(raw_domain)
             elif raw_domain and "." in raw_domain:
                 # Looks like a real bare domain already
-                domain = raw_domain
+                domain = raw_domain.lower().removeprefix("www.")
             else:
                 # Display name (e.g. "Mayo Clinic", "NIDDK") or empty — derive from URL
                 domain = _domain_from_url(raw_url)

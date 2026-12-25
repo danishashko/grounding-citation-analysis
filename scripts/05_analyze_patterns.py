@@ -29,6 +29,7 @@ Usage:
 import json
 import os
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 import numpy as np
 import pandas as pd
@@ -172,11 +173,28 @@ def platform_overlap(cite_df: pd.DataFrame) -> dict:
     overlap = ai_domains & gem_domains
     jaccard = len(overlap) / len(ai_domains | gem_domains)
 
+    # Each platform answered a different number of queries, so the fair comparison
+    # is on the queries both answered.
+    df = cite_df[cite_df["platform"].isin(["ai_mode", "gemini"])].copy()
+    df["page"] = df["citation_url_clean"].str.replace(r"^https?://(www\.)?", "", regex=True).str.rstrip("/")
+    by_query = df.groupby(["query", "platform"]).agg(sites=("domain", set), pages=("page", set)).unstack().dropna()
+    same = {}
+    for col in ("sites", "pages"):
+        ai, gem = by_query[col]["ai_mode"], by_query[col]["gemini"]
+        same[col] = sum(len(a & g) / len(g) for a, g in zip(ai, gem)) / len(by_query)
+    both = df[df["query"].isin(by_query.index)]
+    ai_both = set(both[both["platform"] == "ai_mode"]["domain"].dropna())
+    gem_both = set(both[both["platform"] == "gemini"]["domain"].dropna())
+
     return {
         "ai_mode_unique_domains": len(ai_domains),
         "gemini_unique_domains": len(gem_domains),
         "overlap_domains": len(overlap),
         "jaccard_similarity": round(jaccard, 4),
+        "queries_both_answered": len(by_query),
+        "gemini_domains_also_in_ai_mode_pct": round(len(ai_both & gem_both) / len(gem_both) * 100, 1),
+        "same_query_gemini_domains_also_in_ai_mode_pct": round(same["sites"] * 100, 1),
+        "same_query_gemini_pages_also_in_ai_mode_pct": round(same["pages"] * 100, 1),
         "top_shared_domains": sorted(overlap)[:20],
     }
 
@@ -221,13 +239,19 @@ def serp_rank_analysis(cite_df: pd.DataFrame, serp_df: pd.DataFrame) -> dict:
     serp_work = serp_df[["query", "url", "domain", "organic_rank"]].copy()
     serp_work = serp_work.rename(columns={"domain": "serp_domain"})
 
-    url_merged = cite_work.merge(
-        serp_work[["query", "url", "organic_rank"]].rename(
-            columns={"url": "cite_url", "organic_rank": "organic_rank_url"}
-        ),
-        on=["query", "cite_url"],
-        how="left",
-    )
+    # Match pages without scheme, "www.", trailing slash or utm tags, so /page and /page/ count as one
+    def page_key(urls):
+        def key(url):
+            parts = urlsplit(url.split("#")[0])
+            query = "&".join(q for q in parts.query.split("&") if q and not q.lower().startswith("utm_"))
+            path = unquote(parts.path).rstrip("/")
+            return parts.netloc.lower().removeprefix("www.") + path + (f"?{query}" if query else "")
+        return urls.astype(str).map(key)
+
+    cite_work["page"] = page_key(cite_work["cite_url"])
+    serp_work["page"] = page_key(serp_work["url"])
+    serp_pages = serp_work.groupby(["query", "page"])["organic_rank"].min().rename("organic_rank_url").reset_index()
+    url_merged = cite_work.merge(serp_pages, on=["query", "page"], how="left").drop(columns="page")
 
     # ── Domain-level join (broader signal) ─────────────────────────────────
     serp_domain_best = (

@@ -63,14 +63,16 @@ graph TD
 
 ---
 
-## Diagram 4: AI Mode vs Gemini Coverage
+## Diagram 4: What Gemini Cites That AI Mode Cites Too
+
+394 questions both platforms answered with citations.
 
 ```mermaid
-venn
-    title Citation Domain Overlap: AI Mode vs Gemini
-    "AI Mode Only" : 40
-    "Shared" : 60
-    "Gemini Only" : 35
+flowchart LR
+    G["What Gemini cited"] --> A["Same pages, same question: 17% also in AI Mode"]
+    G --> B["Same sites, same question: 28% also in AI Mode"]
+    G --> C["Same sites, any shared question: 37% also in AI Mode"]
+    style B fill:#4285F4,color:#fff
 ```
 
 ---

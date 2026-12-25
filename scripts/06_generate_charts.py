@@ -7,7 +7,7 @@ Charts produced:
   1. positional_distribution.png  – bar chart of citation position deciles
   2. passage_length_dist.png      – histogram of cited passage lengths
   3. domain_frequency.png         – horizontal bar chart of top 20 domains
-  4. platform_overlap_venn.png    – Venn-style summary (simple 2-circle)
+  4. platform_overlap.png         – share of Gemini's sources that AI Mode cites too
   5. category_fragment_coverage.png – stacked bar by query category
   6. citations_per_query_dist.png – distribution of citations per query
 
@@ -19,7 +19,6 @@ import os
 from pathlib import Path
 
 import matplotlib.pyplot as plt
-import matplotlib.patches as mpatches
 import numpy as np
 import pandas as pd
 import seaborn as sns
@@ -109,20 +108,12 @@ def chart_domain_frequency():
 
     df = pd.read_csv(fp).head(20)
     fig, ax = plt.subplots(figsize=(FIG_W, max(FIG_H, len(df) * 0.4)))
-    colors = [GOOGLE_BLUE if p == 2 else GOOGLE_GREEN if p == 1 else "#BDBDBD"
-              for p in df.get("platform_count", [0]*len(df))]
-    bars = ax.barh(df["domain"], df["citation_count"], color=colors, edgecolor="white")
+    bars = ax.barh(df["domain"], df["citation_count"], color=GOOGLE_BLUE, edgecolor="white")
     ax.set_xlabel("Total Citations", fontweight="bold")
-    ax.set_title("Top 20 Most-Cited Domains\n(colour = platforms citing them)", fontsize=13)
+    ax.set_title("Top 20 Most-Cited Domains Across 6 Platforms", fontsize=13)
     ax.invert_yaxis()
     ax.bar_label(bars, padding=4, fontsize=9)
 
-    legend_elements = [
-        mpatches.Patch(facecolor=GOOGLE_BLUE, label="Both platforms"),
-        mpatches.Patch(facecolor=GOOGLE_GREEN, label="One platform"),
-        mpatches.Patch(facecolor="#BDBDBD", label="Data unavailable"),
-    ]
-    ax.legend(handles=legend_elements, loc="lower right", framealpha=0.9)
     fig.tight_layout()
     save_fig(fig, "domain_frequency.png")
 
@@ -136,24 +127,21 @@ def chart_platform_overlap():
         return
 
     df = pd.read_csv(fp).iloc[0]
-    ai_only = df["ai_mode_unique_domains"] - df["overlap_domains"]
-    gem_only = df["gemini_unique_domains"] - df["overlap_domains"]
-    shared = df["overlap_domains"]
-
     fig, ax = plt.subplots(figsize=(8, 5))
-    categories = ["AI Mode Only", "Shared Domains", "Gemini Only"]
-    values = [ai_only, shared, gem_only]
-    bar_colors = [GOOGLE_BLUE, GOOGLE_GREEN, GOOGLE_RED]
-    bars = ax.bar(categories, values, color=bar_colors, edgecolor="white", linewidth=0.5, width=0.5)
-    ax.bar_label(bars, padding=4)
-    ax.set_ylabel("Unique Domains", fontweight="bold")
+    categories = ["Same pages,\nsame question", "Same sites,\nsame question", "Same sites,\nany shared question"]
+    values = [df["same_query_gemini_pages_also_in_ai_mode_pct"], df["same_query_gemini_domains_also_in_ai_mode_pct"],
+              df["gemini_domains_also_in_ai_mode_pct"]]
+    bars = ax.bar(categories, values, color=[GOOGLE_GREEN, GOOGLE_BLUE, GOOGLE_GREEN], edgecolor="white", linewidth=0.5, width=0.5)
+    ax.bar_label(bars, fmt="%.1f%%", padding=4)
+    ax.set_ylim(0, max(values) * 1.15)
+    ax.set_ylabel("Share of what Gemini cited (%)", fontweight="bold")
     ax.set_title(
-        f"Domain Overlap: Google AI Mode vs Gemini\n"
-        f"Jaccard Similarity = {df['jaccard_similarity']:.2%}",
+        f"How Much of What Gemini Cites Does AI Mode Cite Too?\n"
+        f"({df['queries_both_answered']:.0f} questions both answered)",
         fontsize=13
     )
     fig.tight_layout()
-    save_fig(fig, "platform_overlap_venn.png")
+    save_fig(fig, "platform_overlap.png")
 
 
 # ── 5. Category Fragment Coverage ────────────────────────────────────────────
